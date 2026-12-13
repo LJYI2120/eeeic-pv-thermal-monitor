@@ -23,6 +23,12 @@ class SerialError:
     message: str
 
 
+@dataclass(slots=True)
+class DeviceEvent:
+    kind: str
+    payload: dict[str, Any]
+
+
 class SerialSource:
     """Threaded line-oriented JSON serial reader."""
 
@@ -32,7 +38,7 @@ class SerialSource:
         self.timeout_s = timeout_s
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self._queue: queue.Queue[Sample | SerialError] = queue.Queue()
+        self._queue: queue.Queue[Sample | SerialError | DeviceEvent] = queue.Queue()
         self._started_at = time.monotonic()
         self._experiment = ""
         self._connection = None
@@ -49,8 +55,8 @@ class SerialSource:
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2.0)
 
-    def poll(self) -> list[Sample | SerialError]:
-        items: list[Sample | SerialError] = []
+    def poll(self) -> list[Sample | SerialError | DeviceEvent]:
+        items: list[Sample | SerialError | DeviceEvent] = []
         while True:
             try:
                 items.append(self._queue.get_nowait())
@@ -80,6 +86,10 @@ class SerialSource:
                         continue
                     try:
                         payload: dict[str, Any] = json.loads(text)
+                        message_type = str(payload.get("type", "sample"))
+                        if message_type != "sample":
+                            self._queue.put(DeviceEvent(message_type, payload))
+                            continue
                         elapsed = time.monotonic() - self._started_at
                         sample = sample_from_serial(
                             payload,

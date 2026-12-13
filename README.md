@@ -59,6 +59,12 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 详细字段、上传数据帧和补湿命令见[`docs/serial-protocol.md`](docs/serial-protocol.md)。
 
+## ESP32实机控制
+
+[`firmware`](firmware)目录包含可直接编译的ESP32参考固件，支持SHT31、DS18B20、HX711、流量计、浊度/压差/液位模拟量、INA219和泵阀继电器控制。默认引脚、标定方法和真实接入顺序见[`firmware/docs/wiring_and_calibration.md`](firmware/docs/wiring_and_calibration.md)。
+
+固件本地实施低水位、漏水、急停和泵连续运行超时保护；PC端实施数据超时、过滤压差、回收水浑浊和自动补湿控制。即使USB通信中断，开发板仍会停止危险泵阀动作。
+
 ## 数据真实性
 
 仿真模式所有CSV行均写入`data_type=DEMO`，备注为“仿真数据，仅用于界面演示”。硬件模式写入`data_type=HARDWARE`。不得将仿真数据作为实测结果用于竞赛报告。
@@ -68,3 +74,11 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+## 版权与授权
+
+本仓库当前未声明开源许可证。公开可见不等于授权复制、修改、分发或商业使用；如需开放复用，请由权利人明确选择并添加许可证。
+
+版权所有 © 2026 刘俊逸，保留一切权利。源代码、文档和设计材料均为作者知识产权。未经作者书面授权，不得复制、修改、二次分发、用于竞赛或商业项目。
+
+授权申请联系：`748942850@qq.com`

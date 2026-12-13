@@ -1,3 +1,3 @@
 """EEEIC photovoltaic passive thermal-management monitor."""
 
-__version__ = "2.0.0"
+__version__ = "3.0.0"

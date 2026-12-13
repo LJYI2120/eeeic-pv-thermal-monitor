@@ -10,7 +10,7 @@ from tkinter import messagebox, ttk
 from . import __version__
 from .logger import ExperimentLogger, RunMetadata, default_records_dir
 from .model import Sample
-from .serial_source import SerialError, SerialSource, available_ports
+from .serial_source import DeviceEvent, SerialError, SerialSource, available_ports
 from .simulation import DemoGenerator
 
 
@@ -281,6 +281,9 @@ class MonitorApp:
         self.last_sample: Sample | None = None
         self.summary_on_stop = True
         self.last_auto_spray_at = 0.0
+        self.last_hardware_sample_at = 0.0
+        self.hardware_timeout_reported = False
+        self.device_online = False
 
         self._configure_style()
         self._build_header()
@@ -525,6 +528,7 @@ class MonitorApp:
             self.sidebar,
             text="按温度与凝胶质量自动补湿",
             variable=self.auto_replenish_var,
+            command=self._on_auto_toggle,
             bg=COLORS["navy"],
             fg="#D8E5F1",
             activebackground=COLORS["navy"],
@@ -614,7 +618,7 @@ class MonitorApp:
         utility_row.pack(fill="x", padx=20, pady=(0, 6))
         tk.Button(
             utility_row,
-            text="记录目录",
+            text="记录",
             command=self.open_records_dir,
             bg=COLORS["navy"],
             fg="#D8E5F1",
@@ -623,10 +627,10 @@ class MonitorApp:
             relief="flat",
             cursor="hand2",
             anchor="center",
-        ).pack(side="left", fill="x", expand=True, ipady=4, padx=(0, 3))
+        ).pack(side="left", fill="x", expand=True, ipady=4, padx=(0, 2))
         tk.Button(
             utility_row,
-            text="协议说明",
+            text="协议",
             command=self.show_protocol,
             bg=COLORS["navy"],
             fg="#D8E5F1",
@@ -635,7 +639,27 @@ class MonitorApp:
             relief="flat",
             cursor="hand2",
             anchor="center",
-        ).pack(side="left", fill="x", expand=True, ipady=4, padx=(3, 0))
+        ).pack(side="left", fill="x", expand=True, ipady=4, padx=(2, 2))
+        tk.Button(
+            utility_row,
+            text="版权",
+            command=self.show_about,
+            bg=COLORS["navy"],
+            fg="#D8E5F1",
+            activebackground=COLORS["navy_hover"],
+            activeforeground="white",
+            relief="flat",
+            cursor="hand2",
+            anchor="center",
+        ).pack(side="left", fill="x", expand=True, ipady=4, padx=(2, 0))
+        tk.Label(
+            self.sidebar,
+            text="© 2026 刘俊逸  保留所有权利",
+            bg=COLORS["navy"],
+            fg="#7FA1BE",
+            font=("Microsoft YaHei UI", 7),
+            anchor="center",
+        ).pack(fill="x", padx=20, pady=(0, 6))
 
     def _build_content(self):
         title_row = tk.Frame(self.content, bg=COLORS["bg"])
@@ -655,6 +679,14 @@ class MonitorApp:
             font=("Microsoft YaHei UI", 10, "bold"),
         )
         self.status_label.pack(side="right")
+        self.device_status_label = tk.Label(
+            title_row,
+            text="● 仿真模式",
+            bg=COLORS["bg"],
+            fg=COLORS["teal"],
+            font=("Microsoft YaHei UI", 9),
+        )
+        self.device_status_label.pack(side="right", padx=(0, 14))
 
         kpi_grid = tk.Frame(self.content, bg=COLORS["bg"])
         kpi_grid.pack(fill="x")
@@ -832,6 +864,25 @@ class MonitorApp:
             text="串口硬件" if hardware else "仿真数据",
             bg=COLORS["blue"] if hardware else COLORS["teal"],
         )
+        self.device_status_label.configure(
+            text="● 等待硬件数据" if hardware else "● 仿真模式",
+            fg=COLORS["orange"] if hardware else COLORS["teal"],
+        )
+        self.device_online = False
+
+    def _on_auto_toggle(self):
+        if self.running and self.source_var.get() == "串口硬件" and self.serial_source:
+            enabled = bool(self.auto_replenish_var.get())
+            try:
+                interval = max(10.0, float(self.replenish_interval_var.get()))
+            except ValueError:
+                interval = 60.0
+            self.serial_source.send_json(
+                {"cmd": "auto", "enabled": enabled, "interval_s": interval}
+            )
+        self._log_event(
+            "自动补湿已启用。" if self.auto_replenish_var.get() else "自动补湿已关闭。"
+        )
 
     def _current_elapsed(self) -> float:
         if not self.running:
@@ -872,6 +923,9 @@ class MonitorApp:
         self.paused_at = 0.0
         self.start_monotonic = time.monotonic()
         self.last_auto_spray_at = 0.0
+        self.last_hardware_sample_at = 0.0
+        self.hardware_timeout_reported = False
+        self.device_online = False
         self.running = True
 
         metadata = RunMetadata(
@@ -896,9 +950,11 @@ class MonitorApp:
                 timeout_s=1.0,
             )
             self.serial_source.start(experiment)
+            self.last_hardware_sample_at = time.monotonic()
         else:
             self.serial_source = None
             self.generator = DemoGenerator(seed=int(time.time()))
+            self.device_status_label.configure(text="● 仿真模式", fg=COLORS["teal"])
 
         self.start_button.configure(state="disabled")
         self.pause_button.configure(state="normal", text="暂停")
@@ -928,6 +984,17 @@ class MonitorApp:
         if not self.paused:
             if self.source_var.get() == "串口硬件":
                 self._poll_serial()
+                if (
+                    self.last_hardware_sample_at > 0
+                    and time.monotonic() - self.last_hardware_sample_at > 3.5
+                    and not self.hardware_timeout_reported
+                ):
+                    self.hardware_timeout_reported = True
+                    self.device_online = False
+                    self.device_status_label.configure(
+                        text="● 数据超时", fg=COLORS["red"]
+                    )
+                    self._log_event("硬件数据超过3.5秒未更新，请检查串口和供电。", alarm=True)
             else:
                 elapsed = self._current_elapsed()
                 self._ingest(self.generator.next_sample(elapsed, self.experiment_var.get()))
@@ -940,11 +1007,46 @@ class MonitorApp:
         if not items:
             return
         errors = [item for item in items if isinstance(item, SerialError)]
+        events = [item for item in items if isinstance(item, DeviceEvent)]
         samples = [item for item in items if isinstance(item, Sample)]
         for error in errors:
             self._log_event(error.message, alarm=True)
+            if "串口" in error.message:
+                self.device_status_label.configure(text="● 连接异常", fg=COLORS["red"])
+        for event in events:
+            self._handle_device_event(event)
         if samples:
+            self.last_hardware_sample_at = time.monotonic()
+            self.hardware_timeout_reported = False
+            if not self.device_online:
+                self.device_online = True
+                self.device_status_label.configure(text="● 硬件在线", fg=COLORS["green"])
+                if self.serial_source:
+                    self.serial_source.send_json({"cmd": "auto", "enabled": False})
+                    self._log_event("硬件已连接，自动补湿由上位机控制。")
             self._ingest(samples[-1])
+
+    def _handle_device_event(self, event: DeviceEvent):
+        payload = event.payload
+        if event.kind == "hello":
+            self.device_online = True
+            self.device_status_label.configure(text="● 硬件在线", fg=COLORS["green"])
+            self._log_event(str(payload.get("message", "控制器已就绪")))
+        elif event.kind == "ack":
+            cmd = payload.get("cmd", "command")
+            if payload.get("ok", False):
+                self._log_event(f"硬件确认命令：{cmd}。")
+            else:
+                self._log_event(
+                    f"硬件拒绝命令：{cmd}；{payload.get('message', '')}", alarm=True
+                )
+        elif event.kind in {"interlock", "no_water", "pump_timeout", "parse_error", "error"}:
+            self._log_event(
+                f"硬件控制事件：{event.kind}；{payload.get('message', '')}",
+                alarm=True,
+            )
+        elif event.kind == "dose_complete":
+            self._log_event("单次定量补湿已完成。")
 
     def trigger_spray(self, *, manual: bool = False):
         if not self.running:
@@ -1127,6 +1229,8 @@ class MonitorApp:
         self.spray_now_button.configure(state="disabled")
         self.source_combo.configure(state="readonly")
         self._set_status("已停止", COLORS["muted"])
+        self.device_online = False
+        self.device_status_label.configure(text="● 设备已停止", fg=COLORS["muted"])
         self.run_state.configure(text="● 已停止", fg="#A8BFD3")
         self.run_detail.configure(text=f"本次记录 {summary.sample_count if summary else 0} 组")
         if self.summary_on_stop and summary:
@@ -1181,6 +1285,17 @@ class MonitorApp:
             '"pump_power_w":0,"transmittance_pct":92.5}\n\n'
             "补湿命令：{\"cmd\":\"spray\",\"volume_ml\":30}\n\n"
             "功率未提供时，软件自动按电压×电流计算。完整字段见README。",
+        )
+
+    def show_about(self):
+        messagebox.showinfo(
+            "版权与授权",
+            "光伏清洗水梯级利用降温除尘监测平台\n"
+            f"版本 {__version__}\n\n"
+            "版权所有 © 2026 刘俊逸，保留一切权利。\n"
+            "源代码、文档和设计材料均为作者知识产权。未经作者书面授权，"
+            "不得复制、修改、二次分发、用于竞赛或商业项目。\n\n"
+            "授权申请联系：748942850@qq.com",
         )
 
     def on_close(self):

@@ -6,3 +6,5 @@ build/
 dist/
 records/
 *.spec
+firmware/.pio/
+.pio/
