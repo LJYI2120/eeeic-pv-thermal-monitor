@@ -16,19 +16,26 @@ from .simulation import DemoGenerator
 
 COLORS = {
     "navy": "#17365D",
-    "navy_hover": "#244E7B",
-    "teal": "#167D78",
-    "teal_light": "#DDF3F0",
-    "orange": "#D97706",
-    "blue": "#2563A6",
-    "red": "#B42318",
-    "green": "#16794B",
-    "bg": "#F3F6F8",
+    "navy_hover": "#28557F",
+    "teal": "#2E8B84",
+    "teal_light": "#E5F4F2",
+    "orange": "#D88A35",
+    "blue": "#4B79B8",
+    "red": "#B5473B",
+    "green": "#2E7D5B",
+    "bg": "#F4F7FB",
     "panel": "#FFFFFF",
-    "border": "#D8E0E7",
-    "text": "#17212B",
-    "muted": "#667085",
+    "sidebar": "#FFFFFF",
+    "soft_blue": "#EEF4FA",
+    "soft_teal": "#EDF8F6",
+    "soft_red": "#FCEFED",
+    "border": "#DEE7F0",
+    "text": "#1E2A36",
+    "muted": "#6B7A8C",
 }
+
+UI_FONT = "Noto Sans SC"
+NUM_FONT = "Bahnschrift SemiBold"
 
 
 class TrendChart(tk.Canvas):
@@ -70,7 +77,7 @@ class TrendChart(tk.Canvas):
             anchor="w",
             text=self.title,
             fill=COLORS["text"],
-            font=("Microsoft YaHei UI", 12, "bold"),
+            font=(UI_FONT, 14, "bold"),
         )
         self.create_line(
             width - 280,
@@ -86,7 +93,7 @@ class TrendChart(tk.Canvas):
             anchor="w",
             text="裸组件",
             fill=COLORS["muted"],
-            font=("Microsoft YaHei UI", 9),
+            font=(UI_FONT, 10),
         )
         self.create_line(
             width - 160,
@@ -102,7 +109,7 @@ class TrendChart(tk.Canvas):
             anchor="w",
             text="复合组件",
             fill=COLORS["muted"],
-            font=("Microsoft YaHei UI", 9),
+            font=(UI_FONT, 10),
         )
 
         for i in range(6):
@@ -132,7 +139,7 @@ class TrendChart(tk.Canvas):
                 anchor="e",
                 text=f"{value:.1f}",
                 fill=COLORS["muted"],
-                font=("Consolas", 9),
+                font=(NUM_FONT, 10),
             )
         self.create_text(
             14,
@@ -140,7 +147,7 @@ class TrendChart(tk.Canvas):
             angle=90,
             text=self.unit,
             fill=COLORS["muted"],
-            font=("Microsoft YaHei UI", 9),
+            font=(UI_FONT, 10),
         )
 
         self.create_line(
@@ -166,7 +173,7 @@ class TrendChart(tk.Canvas):
                 top + plot_h / 2,
                 text="等待实验数据…",
                 fill=COLORS["muted"],
-                font=("Microsoft YaHei UI", 12),
+                font=(UI_FONT, 13),
             )
             return
 
@@ -209,7 +216,7 @@ class TrendChart(tk.Canvas):
                 top + plot_h + 16,
                 text=f"{value:.0f}s",
                 fill=COLORS["muted"],
-                font=("Consolas", 8),
+                font=(NUM_FONT, 9),
             )
 
 
@@ -228,7 +235,7 @@ class KpiCard(tk.Frame):
             text=title,
             bg=COLORS["panel"],
             fg=COLORS["muted"],
-            font=("Microsoft YaHei UI", 9),
+            font=(UI_FONT, 10),
         ).pack(anchor="w", padx=10, pady=(7, 0))
         row = tk.Frame(self, bg=COLORS["panel"])
         row.pack(fill="x", padx=10, pady=(0, 7))
@@ -237,7 +244,7 @@ class KpiCard(tk.Frame):
             text=value,
             bg=COLORS["panel"],
             fg=COLORS["text"],
-            font=("DIN Alternate", 21, "bold"),
+            font=(NUM_FONT, 25),
         )
         self.value.pack(side="left")
         tk.Label(
@@ -245,7 +252,7 @@ class KpiCard(tk.Frame):
             text=suffix,
             bg=COLORS["panel"],
             fg=COLORS["muted"],
-            font=("Microsoft YaHei UI", 9),
+            font=(UI_FONT, 10),
         ).pack(side="left", padx=(5, 0), pady=(8, 0))
 
     def set(self, value: str):
@@ -256,8 +263,8 @@ class MonitorApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title(f"光伏清洗水梯级利用监测平台 v{__version__}")
-        self.root.geometry("1400x850+30+20")
-        self.root.minsize(1150, 700)
+        self.root.geometry("1500x920+20+15")
+        self.root.minsize(1240, 760)
         self.root.configure(bg=COLORS["bg"])
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
@@ -298,7 +305,7 @@ class MonitorApp:
             style.theme_use("clam")
         except tk.TclError:
             pass
-        self.root.option_add("*Font", "{Microsoft YaHei UI} 10")
+        self.root.option_add("*Font", "{Noto Sans SC} 11")
         style.configure(
             "TCombobox",
             padding=6,
@@ -310,14 +317,14 @@ class MonitorApp:
         style.configure(
             "Treeview",
             rowheight=28,
-            font=("Microsoft YaHei UI", 9),
+            font=(UI_FONT, 10),
             background="white",
             fieldbackground="white",
             bordercolor=COLORS["border"],
         )
         style.configure(
             "Treeview.Heading",
-            font=("Microsoft YaHei UI", 9, "bold"),
+            font=(UI_FONT, 10, "bold"),
             foreground=COLORS["navy"],
             background="#EAF0F5",
         )
@@ -330,38 +337,45 @@ class MonitorApp:
         style.configure(
             "TNotebook.Tab",
             padding=(18, 8),
-            font=("Microsoft YaHei UI", 9, "bold"),
+            font=(UI_FONT, 10, "bold"),
         )
 
     def _build_header(self):
-        header = tk.Frame(self.root, bg=COLORS["navy"], height=64)
+        header = tk.Frame(
+            self.root,
+            bg=COLORS["panel"],
+            height=86,
+            highlightbackground=COLORS["border"],
+            highlightthickness=1,
+        )
         header.pack(fill="x")
         header.pack_propagate(False)
-        left = tk.Frame(header, bg=COLORS["navy"])
-        left.pack(side="left", padx=22, pady=8)
+        tk.Frame(header, bg=COLORS["teal"], width=6).pack(side="left", fill="y")
+        left = tk.Frame(header, bg=COLORS["panel"])
+        left.pack(side="left", padx=22, pady=10)
         tk.Label(
             left,
             text="光伏清洗水梯级利用降温除尘监测平台",
-            bg=COLORS["navy"],
-            fg="white",
-            font=("Microsoft YaHei UI", 15, "bold"),
+            bg=COLORS["panel"],
+            fg=COLORS["navy"],
+            font=(UI_FONT, 20, "bold"),
         ).pack(anchor="w")
         tk.Label(
             left,
             text="水凝胶定量补湿 · 低温PCM削峰 · 水—热—电协同监测",
-            bg=COLORS["navy"],
-            fg="#BED2E5",
-            font=("Microsoft YaHei UI", 9),
-        ).pack(anchor="w", pady=(2, 0))
+            bg=COLORS["panel"],
+            fg=COLORS["muted"],
+            font=(UI_FONT, 10),
+        ).pack(anchor="w", pady=(3, 0))
 
-        right = tk.Frame(header, bg=COLORS["navy"])
+        right = tk.Frame(header, bg=COLORS["panel"])
         right.pack(side="right", padx=24)
         self.mode_badge = tk.Label(
             right,
             text="仿真数据",
             bg=COLORS["teal"],
             fg="white",
-            font=("Microsoft YaHei UI", 9, "bold"),
+            font=(UI_FONT, 10, "bold"),
             padx=12,
             pady=6,
         )
@@ -369,9 +383,9 @@ class MonitorApp:
         self.clock_label = tk.Label(
             right,
             text="",
-            bg=COLORS["navy"],
-            fg="#DCE8F2",
-            font=("Consolas", 10),
+            bg=COLORS["panel"],
+            fg=COLORS["muted"],
+            font=(NUM_FONT, 10),
         )
         self.clock_label.pack(side="left", padx=8)
 
@@ -381,11 +395,17 @@ class MonitorApp:
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
 
-        self.sidebar = tk.Frame(body, bg=COLORS["navy"], width=270)
+        self.sidebar = tk.Frame(
+            body,
+            bg=COLORS["sidebar"],
+            width=304,
+            highlightbackground=COLORS["border"],
+            highlightthickness=1,
+        )
         self.sidebar.grid(row=0, column=0, sticky="nsew")
         self.sidebar.grid_propagate(False)
         self.content = tk.Frame(body, bg=COLORS["bg"])
-        self.content.grid(row=0, column=1, sticky="nsew", padx=14, pady=12)
+        self.content.grid(row=0, column=1, sticky="nsew", padx=18, pady=14)
 
         self._build_sidebar()
         self._build_content()
@@ -394,9 +414,9 @@ class MonitorApp:
         return tk.Label(
             self.sidebar,
             text=text,
-            bg=COLORS["navy"],
-            fg="#D8E5F1",
-            font=("Microsoft YaHei UI", 9),
+            bg=COLORS["sidebar"],
+            fg=COLORS["muted"],
+            font=(UI_FONT, 10),
             anchor="w",
         )
 
@@ -405,11 +425,11 @@ class MonitorApp:
         tk.Label(
             self.sidebar,
             text="实验控制",
-            bg=COLORS["navy"],
-            fg="white",
-            font=("Microsoft YaHei UI", 14, "bold"),
+            bg=COLORS["sidebar"],
+            fg=COLORS["navy"],
+            font=(UI_FONT, 16, "bold"),
             anchor="w",
-        ).pack(fill="x", pady=(14, 8), **pad)
+        ).pack(fill="x", pady=(18, 10), **pad)
 
         self._sidebar_label("数据来源").pack(fill="x", **pad)
         self.source_var = tk.StringVar(value="仿真演示")
@@ -447,7 +467,7 @@ class MonitorApp:
             self.sidebar,
             textvariable=self.sample_var,
             relief="flat",
-            bg="#F7FAFC",
+            bg="#F5F8FC",
             fg=COLORS["text"],
             insertbackground=COLORS["text"],
         ).pack(fill="x", ipady=7, pady=(3, 7), **pad)
@@ -455,7 +475,7 @@ class MonitorApp:
         self.operator_var = tk.StringVar(value="参赛团队")
 
         self._sidebar_label("串口").pack(fill="x", **pad)
-        port_row = tk.Frame(self.sidebar, bg=COLORS["navy"])
+        port_row = tk.Frame(self.sidebar, bg=COLORS["sidebar"])
         port_row.pack(fill="x", pady=(3, 6), **pad)
         self.port_var = tk.StringVar(value="")
         self.port_combo = ttk.Combobox(
@@ -469,10 +489,10 @@ class MonitorApp:
             port_row,
             text="扫描",
             command=self._refresh_ports,
-            bg=COLORS["navy_hover"],
-            fg="white",
-            activebackground="#356A99",
-            activeforeground="white",
+            bg=COLORS["soft_blue"],
+            fg=COLORS["navy"],
+            activebackground="#E2ECF7",
+            activeforeground=COLORS["navy"],
             relief="flat",
             cursor="hand2",
             padx=9,
@@ -488,14 +508,14 @@ class MonitorApp:
         )
         interval.pack(fill="x", pady=(3, 6), **pad)
 
-        water_settings = tk.Frame(self.sidebar, bg=COLORS["navy"])
+        water_settings = tk.Frame(self.sidebar, bg=COLORS["sidebar"])
         water_settings.pack(fill="x", padx=20, pady=(0, 4))
         tk.Label(
             water_settings,
             text="补湿mL",
-            bg=COLORS["navy"],
-            fg="#D8E5F1",
-            font=("Microsoft YaHei UI", 8),
+            bg=COLORS["sidebar"],
+            fg=COLORS["muted"],
+            font=(UI_FONT, 10),
         ).pack(side="left")
         self.dose_var = tk.StringVar(value="30")
         tk.Entry(
@@ -503,15 +523,15 @@ class MonitorApp:
             textvariable=self.dose_var,
             width=5,
             relief="flat",
-            bg="#F7FAFC",
+            bg="#F5F8FC",
             fg=COLORS["text"],
         ).pack(side="left", padx=(3, 8), ipady=3)
         tk.Label(
             water_settings,
             text="间隔s",
-            bg=COLORS["navy"],
-            fg="#D8E5F1",
-            font=("Microsoft YaHei UI", 8),
+            bg=COLORS["sidebar"],
+            fg=COLORS["muted"],
+            font=(UI_FONT, 10),
         ).pack(side="left")
         self.replenish_interval_var = tk.StringVar(value="60")
         tk.Entry(
@@ -519,7 +539,7 @@ class MonitorApp:
             textvariable=self.replenish_interval_var,
             width=5,
             relief="flat",
-            bg="#F7FAFC",
+            bg="#F5F8FC",
             fg=COLORS["text"],
         ).pack(side="left", padx=(3, 0), ipady=3)
 
@@ -529,12 +549,12 @@ class MonitorApp:
             text="按温度与凝胶质量自动补湿",
             variable=self.auto_replenish_var,
             command=self._on_auto_toggle,
-            bg=COLORS["navy"],
-            fg="#D8E5F1",
-            activebackground=COLORS["navy"],
-            activeforeground="white",
-            selectcolor=COLORS["navy"],
-            font=("Microsoft YaHei UI", 8),
+            bg=COLORS["sidebar"],
+            fg=COLORS["text"],
+            activebackground=COLORS["sidebar"],
+            activeforeground=COLORS["text"],
+            selectcolor=COLORS["teal_light"],
+            font=(UI_FONT, 10),
             anchor="w",
         ).pack(fill="x", padx=20, pady=(0, 3))
         self.spray_now_button = tk.Button(
@@ -542,10 +562,11 @@ class MonitorApp:
             text="立即清洗 / 补湿",
             command=lambda: self.trigger_spray(manual=True),
             state="disabled",
-            bg=COLORS["navy_hover"],
-            fg="white",
-            activebackground="#356A99",
-            activeforeground="white",
+            bg=COLORS["soft_blue"],
+            fg=COLORS["navy"],
+            disabledforeground=COLORS["muted"],
+            activebackground="#E1ECF7",
+            activeforeground=COLORS["navy"],
             relief="flat",
             cursor="hand2",
         )
@@ -555,27 +576,29 @@ class MonitorApp:
             self.sidebar,
             text="开始实验",
             command=self.start_run,
-            bg="#21A179",
+            bg=COLORS["teal"],
             fg="white",
-            activebackground="#19835F",
+            disabledforeground="#E6F4F2",
+            activebackground="#26766F",
             activeforeground="white",
             relief="flat",
             cursor="hand2",
-            font=("Microsoft YaHei UI", 11, "bold"),
+            font=(UI_FONT, 12, "bold"),
         )
         self.start_button.pack(fill="x", ipady=7, pady=(0, 6), **pad)
 
-        action_row = tk.Frame(self.sidebar, bg=COLORS["navy"])
+        action_row = tk.Frame(self.sidebar, bg=COLORS["sidebar"])
         action_row.pack(fill="x", padx=20)
         self.pause_button = tk.Button(
             action_row,
             text="暂停",
             command=self.toggle_pause,
             state="disabled",
-            bg=COLORS["navy_hover"],
-            fg="white",
-            activebackground="#356A99",
-            activeforeground="white",
+            bg=COLORS["soft_blue"],
+            fg=COLORS["navy"],
+            disabledforeground=COLORS["muted"],
+            activebackground="#E1ECF7",
+            activeforeground=COLORS["navy"],
             relief="flat",
             cursor="hand2",
         )
@@ -585,45 +608,46 @@ class MonitorApp:
             text="停止并记录",
             command=self.stop_run,
             state="disabled",
-            bg="#B85346",
-            fg="white",
-            activebackground="#98443A",
-            activeforeground="white",
+            bg=COLORS["soft_red"],
+            fg=COLORS["red"],
+            disabledforeground=COLORS["muted"],
+            activebackground="#F7DDD9",
+            activeforeground=COLORS["red"],
             relief="flat",
             cursor="hand2",
         )
         self.stop_button.pack(side="left", fill="x", expand=True, ipady=7, padx=(4, 0))
 
-        tk.Frame(self.sidebar, bg="#315374", height=1).pack(fill="x", padx=20, pady=10)
+        tk.Frame(self.sidebar, bg=COLORS["border"], height=1).pack(fill="x", padx=20, pady=10)
         self.run_state = tk.Label(
             self.sidebar,
             text="● 待机",
-            bg=COLORS["navy"],
-            fg="#A8BFD3",
-            font=("Microsoft YaHei UI", 10, "bold"),
+            bg=COLORS["sidebar"],
+            fg=COLORS["muted"],
+            font=(UI_FONT, 11, "bold"),
             anchor="w",
         )
         self.run_state.pack(fill="x", padx=20)
         self.run_detail = tk.Label(
             self.sidebar,
             text="尚未开始记录",
-            bg=COLORS["navy"],
-            fg="#8FA9C0",
-            font=("Microsoft YaHei UI", 8),
+            bg=COLORS["sidebar"],
+            fg=COLORS["muted"],
+            font=(UI_FONT, 10),
             anchor="w",
             justify="left",
         )
         self.run_detail.pack(fill="x", padx=20, pady=(2, 7))
-        utility_row = tk.Frame(self.sidebar, bg=COLORS["navy"])
+        utility_row = tk.Frame(self.sidebar, bg=COLORS["sidebar"])
         utility_row.pack(fill="x", padx=20, pady=(0, 6))
         tk.Button(
             utility_row,
             text="记录",
             command=self.open_records_dir,
-            bg=COLORS["navy"],
-            fg="#D8E5F1",
-            activebackground=COLORS["navy_hover"],
-            activeforeground="white",
+            bg=COLORS["sidebar"],
+            fg=COLORS["muted"],
+            activebackground=COLORS["soft_blue"],
+            activeforeground=COLORS["navy"],
             relief="flat",
             cursor="hand2",
             anchor="center",
@@ -632,35 +656,26 @@ class MonitorApp:
             utility_row,
             text="协议",
             command=self.show_protocol,
-            bg=COLORS["navy"],
-            fg="#D8E5F1",
-            activebackground=COLORS["navy_hover"],
-            activeforeground="white",
+            bg=COLORS["sidebar"],
+            fg=COLORS["muted"],
+            activebackground=COLORS["soft_blue"],
+            activeforeground=COLORS["navy"],
             relief="flat",
             cursor="hand2",
             anchor="center",
         ).pack(side="left", fill="x", expand=True, ipady=4, padx=(2, 2))
         tk.Button(
             utility_row,
-            text="版权",
+            text="关于",
             command=self.show_about,
-            bg=COLORS["navy"],
-            fg="#D8E5F1",
-            activebackground=COLORS["navy_hover"],
-            activeforeground="white",
+            bg=COLORS["sidebar"],
+            fg=COLORS["muted"],
+            activebackground=COLORS["soft_blue"],
+            activeforeground=COLORS["navy"],
             relief="flat",
             cursor="hand2",
             anchor="center",
         ).pack(side="left", fill="x", expand=True, ipady=4, padx=(2, 0))
-        tk.Label(
-            self.sidebar,
-            text="© 2026 刘俊逸  保留所有权利",
-            bg=COLORS["navy"],
-            fg="#7FA1BE",
-            font=("Microsoft YaHei UI", 7),
-            anchor="center",
-        ).pack(fill="x", padx=20, pady=(0, 6))
-
     def _build_content(self):
         title_row = tk.Frame(self.content, bg=COLORS["bg"])
         title_row.pack(fill="x", pady=(0, 10))
@@ -669,14 +684,14 @@ class MonitorApp:
             text="实时监测",
             bg=COLORS["bg"],
             fg=COLORS["text"],
-            font=("Microsoft YaHei UI", 15, "bold"),
+            font=(UI_FONT, 18, "bold"),
         ).pack(side="left")
         self.status_label = tk.Label(
             title_row,
             text="待机",
             bg=COLORS["bg"],
             fg=COLORS["muted"],
-            font=("Microsoft YaHei UI", 10, "bold"),
+            font=(UI_FONT, 11, "bold"),
         )
         self.status_label.pack(side="right")
         self.device_status_label = tk.Label(
@@ -684,7 +699,7 @@ class MonitorApp:
             text="● 仿真模式",
             bg=COLORS["bg"],
             fg=COLORS["teal"],
-            font=("Microsoft YaHei UI", 9),
+            font=(UI_FONT, 10),
         )
         self.device_status_label.pack(side="right", padx=(0, 14))
 
@@ -717,7 +732,7 @@ class MonitorApp:
 
         water_strip = tk.Frame(
             self.content,
-            bg="#EAF3F2",
+            bg=COLORS["soft_teal"],
             highlightbackground=COLORS["border"],
             highlightthickness=1,
         )
@@ -736,21 +751,21 @@ class MonitorApp:
             ("transmittance", "玻璃透光率"),
         ]
         for idx, (key, title) in enumerate(metric_specs):
-            frame = tk.Frame(water_strip, bg="#EAF3F2")
+            frame = tk.Frame(water_strip, bg=COLORS["soft_teal"])
             frame.grid(row=idx // 4, column=idx % 4, sticky="ew", padx=10, pady=4)
             tk.Label(
                 frame,
                 text=title,
-                bg="#EAF3F2",
+                bg=COLORS["soft_teal"],
                 fg=COLORS["muted"],
-                font=("Microsoft YaHei UI", 8),
+                font=(UI_FONT, 10),
             ).pack(side="left")
             value = tk.Label(
                 frame,
                 text="--",
-                bg="#EAF3F2",
+                bg=COLORS["soft_teal"],
                 fg=COLORS["navy"],
-                font=("Microsoft YaHei UI", 9, "bold"),
+                font=(NUM_FONT, 11),
             )
             value.pack(side="right")
             self.water_metrics[key] = value
@@ -774,7 +789,7 @@ class MonitorApp:
             notebook,
             title="输出功率趋势",
             unit="功率 / W",
-            colors=("#A66A00", "#2563A6"),
+            colors=("#B97828", COLORS["blue"]),
         )
         notebook.add(self.temp_chart, text="温度对比")
         notebook.add(self.power_chart, text="发电功率")
@@ -796,7 +811,7 @@ class MonitorApp:
             text="最近采样",
             bg=COLORS["panel"],
             fg=COLORS["text"],
-            font=("Microsoft YaHei UI", 11, "bold"),
+            font=(UI_FONT, 13, "bold"),
             anchor="w",
         ).pack(fill="x", padx=12, pady=(9, 5))
         columns = ("time", "delta", "gain", "water", "recovery", "trans")
@@ -825,7 +840,7 @@ class MonitorApp:
             text="运行记录与报警",
             bg=COLORS["panel"],
             fg=COLORS["text"],
-            font=("Microsoft YaHei UI", 11, "bold"),
+            font=(UI_FONT, 13, "bold"),
             anchor="w",
         ).pack(fill="x", padx=12, pady=(9, 5))
         self.event_text = tk.Text(
@@ -833,9 +848,9 @@ class MonitorApp:
             height=4,
             wrap="word",
             relief="flat",
-            bg="#F8FAFB",
+            bg="#F8FBFD",
             fg=COLORS["text"],
-            font=("Microsoft YaHei UI", 9),
+            font=(UI_FONT, 10),
             padx=10,
             pady=8,
             state="disabled",
@@ -1231,7 +1246,7 @@ class MonitorApp:
         self._set_status("已停止", COLORS["muted"])
         self.device_online = False
         self.device_status_label.configure(text="● 设备已停止", fg=COLORS["muted"])
-        self.run_state.configure(text="● 已停止", fg="#A8BFD3")
+        self.run_state.configure(text="● 已停止", fg=COLORS["muted"])
         self.run_detail.configure(text=f"本次记录 {summary.sample_count if summary else 0} 组")
         if self.summary_on_stop and summary:
             messagebox.showinfo(
