@@ -27,7 +27,15 @@ CSV_FIELDS = [
     "test_power_w",
     "power_gain_pct",
     "efficiency_pct",
-    "water_remaining_g",
+    "water_tank_pct",
+    "gel_mass_g",
+    "spray_flow_ml_min",
+    "makeup_water_ml",
+    "recovered_water_ml",
+    "turbidity_ntu",
+    "filter_pressure_drop_kpa",
+    "pump_power_w",
+    "glass_transmittance_pct",
     "note",
 ]
 
@@ -67,7 +75,15 @@ class Sample:
     test_current_a: float
     test_power_w: float
     efficiency_pct: float
-    water_remaining_g: float
+    water_tank_pct: float
+    gel_mass_g: float
+    spray_flow_ml_min: float
+    makeup_water_ml: float
+    recovered_water_ml: float
+    turbidity_ntu: float
+    filter_pressure_drop_kpa: float
+    pump_power_w: float
+    glass_transmittance_pct: float
     note: str = ""
 
     @property
@@ -80,10 +96,21 @@ class Sample:
             return 0.0
         return (self.test_power_w - self.base_power_w) / self.base_power_w * 100.0
 
+    @property
+    def power_gain_w(self) -> float:
+        return self.test_power_w - self.base_power_w
+
+    @property
+    def water_recovery_pct(self) -> float:
+        if self.makeup_water_ml <= 0:
+            return 0.0
+        return self.recovered_water_ml / self.makeup_water_ml * 100.0
+
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["temp_reduction_k"] = self.temp_reduction_k
         data["power_gain_pct"] = self.power_gain_pct
+        data["water_recovery_pct"] = self.water_recovery_pct
         return data
 
     def csv_row(self) -> list[str]:
@@ -158,8 +185,44 @@ def sample_from_serial(
         efficiency_pct=_num(
             _first(payload, "efficiency_pct", "efficiency", default=0.0)
         ),
-        water_remaining_g=_num(
-            _first(payload, "water_remaining_g", "water_g", default=0.0)
+        water_tank_pct=_num(
+            _first(payload, "water_tank_pct", "tank_pct", "tank_level", default=0.0)
+        ),
+        gel_mass_g=_num(
+            _first(payload, "gel_mass_g", "water_remaining_g", "water_g", default=0.0)
+        ),
+        spray_flow_ml_min=_num(
+            _first(payload, "spray_flow_ml_min", "flow_ml_min", "flow", default=0.0)
+        ),
+        makeup_water_ml=_num(
+            _first(payload, "makeup_water_ml", "makeup_ml", "total_spray_ml", default=0.0)
+        ),
+        recovered_water_ml=_num(
+            _first(payload, "recovered_water_ml", "recovered_ml", default=0.0)
+        ),
+        turbidity_ntu=_num(
+            _first(payload, "turbidity_ntu", "turbidity", default=0.0)
+        ),
+        filter_pressure_drop_kpa=_num(
+            _first(
+                payload,
+                "filter_pressure_drop_kpa",
+                "filter_dp_kpa",
+                "filter_dp",
+                default=0.0,
+            )
+        ),
+        pump_power_w=_num(
+            _first(payload, "pump_power_w", "pump_w", default=0.0)
+        ),
+        glass_transmittance_pct=_num(
+            _first(
+                payload,
+                "glass_transmittance_pct",
+                "transmittance_pct",
+                "transmittance",
+                default=0.0,
+            )
         ),
         note=str(_first(payload, "note", default="")),
     )

@@ -37,7 +37,7 @@ class TrendChart(tk.Canvas):
             master,
             background=COLORS["panel"],
             highlightthickness=0,
-            height=230,
+            height=210,
         )
         self.title = title
         self.unit = unit
@@ -255,8 +255,8 @@ class KpiCard(tk.Frame):
 class MonitorApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"光伏被动热管理监测平台 v{__version__}")
-        self.root.geometry("1400x800+30+20")
+        self.root.title(f"光伏清洗水梯级利用监测平台 v{__version__}")
+        self.root.geometry("1400x850+30+20")
         self.root.minsize(1150, 700)
         self.root.configure(bg=COLORS["bg"])
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -280,12 +280,13 @@ class MonitorApp:
         self.active_alarms: set[str] = set()
         self.last_sample: Sample | None = None
         self.summary_on_stop = True
+        self.last_auto_spray_at = 0.0
 
         self._configure_style()
         self._build_header()
         self._build_layout()
         self._refresh_ports()
-        self._log_event("应用已启动。默认使用仿真数据，可选择串口硬件模式。")
+        self._log_event("应用已启动。可监测喷水、回收、凝胶、透光率和PCM温度等水路数据。")
         self._set_status("待机", COLORS["muted"])
 
     def _configure_style(self):
@@ -337,14 +338,14 @@ class MonitorApp:
         left.pack(side="left", padx=22, pady=8)
         tk.Label(
             left,
-            text="光伏多通道相变—蒸发—辐射被动热管理监测平台",
+            text="光伏清洗水梯级利用降温除尘监测平台",
             bg=COLORS["navy"],
             fg="white",
             font=("Microsoft YaHei UI", 15, "bold"),
         ).pack(anchor="w")
         tk.Label(
             left,
-            text="第六届高校电气电子工程创新大赛 · 赛道A · 硬件作品",
+            text="水凝胶定量补湿 · 低温PCM削峰 · 水—热—电协同监测",
             bg=COLORS["navy"],
             fg="#BED2E5",
             font=("Microsoft YaHei UI", 9),
@@ -420,17 +421,17 @@ class MonitorApp:
         self.source_combo.bind("<<ComboboxSelected>>", self._on_source_change)
 
         self._sidebar_label("实验组别").pack(fill="x", **pad)
-        self.experiment_var = tk.StringVar(value="三系统复合")
+        self.experiment_var = tk.StringVar(value="回用+PCM+按需控制")
         ttk.Combobox(
             self.sidebar,
             textvariable=self.experiment_var,
             values=(
                 "裸组件对照",
-                "水凝胶",
-                "低温相变",
-                "天空辐射",
-                "相变+水凝胶",
-                "三系统复合",
+                "直接喷水",
+                "凝胶补湿",
+                "清洗水回用",
+                "回用+PCM",
+                "回用+PCM+按需控制",
             ),
             state="readonly",
         ).pack(fill="x", pady=(3, 6), **pad)
@@ -448,16 +449,7 @@ class MonitorApp:
             insertbackground=COLORS["text"],
         ).pack(fill="x", ipady=7, pady=(3, 7), **pad)
 
-        self._sidebar_label("操作人员").pack(fill="x", **pad)
         self.operator_var = tk.StringVar(value="参赛团队")
-        tk.Entry(
-            self.sidebar,
-            textvariable=self.operator_var,
-            relief="flat",
-            bg="#F7FAFC",
-            fg=COLORS["text"],
-            insertbackground=COLORS["text"],
-        ).pack(fill="x", ipady=7, pady=(3, 8), **pad)
 
         self._sidebar_label("串口").pack(fill="x", **pad)
         port_row = tk.Frame(self.sidebar, bg=COLORS["navy"])
@@ -491,7 +483,69 @@ class MonitorApp:
             values=("0.2", "0.5", "1.0", "2.0", "5.0"),
             state="readonly",
         )
-        interval.pack(fill="x", pady=(3, 10), **pad)
+        interval.pack(fill="x", pady=(3, 6), **pad)
+
+        water_settings = tk.Frame(self.sidebar, bg=COLORS["navy"])
+        water_settings.pack(fill="x", padx=20, pady=(0, 4))
+        tk.Label(
+            water_settings,
+            text="补湿mL",
+            bg=COLORS["navy"],
+            fg="#D8E5F1",
+            font=("Microsoft YaHei UI", 8),
+        ).pack(side="left")
+        self.dose_var = tk.StringVar(value="30")
+        tk.Entry(
+            water_settings,
+            textvariable=self.dose_var,
+            width=5,
+            relief="flat",
+            bg="#F7FAFC",
+            fg=COLORS["text"],
+        ).pack(side="left", padx=(3, 8), ipady=3)
+        tk.Label(
+            water_settings,
+            text="间隔s",
+            bg=COLORS["navy"],
+            fg="#D8E5F1",
+            font=("Microsoft YaHei UI", 8),
+        ).pack(side="left")
+        self.replenish_interval_var = tk.StringVar(value="60")
+        tk.Entry(
+            water_settings,
+            textvariable=self.replenish_interval_var,
+            width=5,
+            relief="flat",
+            bg="#F7FAFC",
+            fg=COLORS["text"],
+        ).pack(side="left", padx=(3, 0), ipady=3)
+
+        self.auto_replenish_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            self.sidebar,
+            text="按温度与凝胶质量自动补湿",
+            variable=self.auto_replenish_var,
+            bg=COLORS["navy"],
+            fg="#D8E5F1",
+            activebackground=COLORS["navy"],
+            activeforeground="white",
+            selectcolor=COLORS["navy"],
+            font=("Microsoft YaHei UI", 8),
+            anchor="w",
+        ).pack(fill="x", padx=20, pady=(0, 3))
+        self.spray_now_button = tk.Button(
+            self.sidebar,
+            text="立即清洗 / 补湿",
+            command=lambda: self.trigger_spray(manual=True),
+            state="disabled",
+            bg=COLORS["navy_hover"],
+            fg="white",
+            activebackground="#356A99",
+            activeforeground="white",
+            relief="flat",
+            cursor="hand2",
+        )
+        self.spray_now_button.pack(fill="x", padx=20, ipady=4, pady=(0, 6))
 
         self.start_button = tk.Button(
             self.sidebar,
@@ -611,7 +665,7 @@ class MonitorApp:
         self.kpi_delta = KpiCard(kpi_grid, "实时温降", "--", "K", COLORS["blue"])
         self.kpi_gain = KpiCard(kpi_grid, "发电增益", "--", "%", COLORS["green"])
         self.kpi_irradiance = KpiCard(kpi_grid, "辐照度", "--", "W/m²", "#C99B22")
-        self.kpi_water = KpiCard(kpi_grid, "剩余水量", "--", "g", "#7C4D9E")
+        self.kpi_water = KpiCard(kpi_grid, "累计补水", "--", "mL", "#7C4D9E")
         cards = (
             self.kpi_base,
             self.kpi_test,
@@ -628,6 +682,46 @@ class MonitorApp:
                 padx=(0 if idx % 3 == 0 else 5, 0 if idx % 3 == 2 else 5),
                 pady=(0 if idx < 3 else 6, 0),
             )
+
+        water_strip = tk.Frame(
+            self.content,
+            bg="#EAF3F2",
+            highlightbackground=COLORS["border"],
+            highlightthickness=1,
+        )
+        water_strip.pack(fill="x", pady=(8, 0))
+        for col in range(4):
+            water_strip.grid_columnconfigure(col, weight=1, uniform="water")
+        self.water_metrics = {}
+        metric_specs = [
+            ("water_tank", "水箱"),
+            ("gel_mass", "凝胶质量"),
+            ("flow", "瞬时流量"),
+            ("recovery", "水回收率"),
+            ("turbidity", "浊度"),
+            ("filter_dp", "过滤压差"),
+            ("pump", "泵功率"),
+            ("transmittance", "玻璃透光率"),
+        ]
+        for idx, (key, title) in enumerate(metric_specs):
+            frame = tk.Frame(water_strip, bg="#EAF3F2")
+            frame.grid(row=idx // 4, column=idx % 4, sticky="ew", padx=10, pady=4)
+            tk.Label(
+                frame,
+                text=title,
+                bg="#EAF3F2",
+                fg=COLORS["muted"],
+                font=("Microsoft YaHei UI", 8),
+            ).pack(side="left")
+            value = tk.Label(
+                frame,
+                text="--",
+                bg="#EAF3F2",
+                fg=COLORS["navy"],
+                font=("Microsoft YaHei UI", 9, "bold"),
+            )
+            value.pack(side="right")
+            self.water_metrics[key] = value
 
         chart_panel = tk.Frame(
             self.content,
@@ -673,15 +767,15 @@ class MonitorApp:
             font=("Microsoft YaHei UI", 11, "bold"),
             anchor="w",
         ).pack(fill="x", padx=12, pady=(9, 5))
-        columns = ("time", "group", "irr", "base", "test", "delta", "gain")
-        headings = ("时间", "实验组", "辐照", "裸组件", "复合组件", "温降", "增益")
+        columns = ("time", "delta", "gain", "water", "recovery", "trans")
+        headings = ("时间", "温降", "增益", "累计补水", "回收率", "透光率")
         self.table = ttk.Treeview(
             table_panel,
             columns=columns,
             show="headings",
             height=4,
         )
-        widths = (68, 88, 64, 68, 72, 58, 58)
+        widths = (70, 62, 62, 80, 72, 72)
         for column, heading, width in zip(columns, headings, widths):
             self.table.heading(column, text=heading)
             self.table.column(column, width=width, anchor="center")
@@ -777,6 +871,7 @@ class MonitorApp:
         self.paused_total = 0.0
         self.paused_at = 0.0
         self.start_monotonic = time.monotonic()
+        self.last_auto_spray_at = 0.0
         self.running = True
 
         metadata = RunMetadata(
@@ -808,12 +903,13 @@ class MonitorApp:
         self.start_button.configure(state="disabled")
         self.pause_button.configure(state="normal", text="暂停")
         self.stop_button.configure(state="normal")
+        self.spray_now_button.configure(state="normal")
         self.source_combo.configure(state="disabled")
         self._set_status("运行中", COLORS["green"])
         self.run_state.configure(text="● 运行中", fg="#72DBAD")
         self.run_detail.configure(text=f"记录：{path.name[:30]}")
         self._log_event(
-            f"开始实验：{experiment}；来源：{source_mode}；样品：{sample_name}。"
+            f"开始实验：{experiment}；来源：{source_mode}；样品：{sample_name}。",
         )
         self._schedule_tick(max(0.2, interval))
 
@@ -849,6 +945,56 @@ class MonitorApp:
             self._log_event(error.message, alarm=True)
         if samples:
             self._ingest(samples[-1])
+
+    def trigger_spray(self, *, manual: bool = False):
+        if not self.running:
+            if manual:
+                messagebox.showwarning("尚未运行", "请先开始实验，再执行清洗或补湿。")
+            return
+        try:
+            dose_ml = max(5.0, min(500.0, float(self.dose_var.get())))
+        except ValueError:
+            dose_ml = 30.0
+            self.dose_var.set("30")
+
+        if self.source_var.get() == "串口硬件":
+            sent = bool(
+                self.serial_source
+                and self.serial_source.send_json(
+                    {"cmd": "spray", "volume_ml": dose_ml}
+                )
+            )
+            if sent:
+                self._log_event(f"已发送补湿命令：{dose_ml:.0f} mL。")
+            else:
+                self._log_event("补湿命令发送失败，请检查串口连接。", alarm=True)
+        else:
+            actual = self.generator.request_spray(dose_ml)
+            if actual > 0:
+                self._log_event(
+                    ("手动" if manual else "自动")
+                    + f"清洗/补湿启动：设定 {dose_ml:.0f} mL，实际可用 {actual:.0f} mL。"
+                )
+            else:
+                self._log_event("补湿失败：补水箱水量不足。", alarm=True)
+
+    def _maybe_auto_replenish(self, sample: Sample):
+        if not self.auto_replenish_var.get() or self.paused:
+            return
+        try:
+            interval = max(10.0, float(self.replenish_interval_var.get()))
+        except ValueError:
+            interval = 60.0
+            self.replenish_interval_var.set("60")
+        low_gel = sample.gel_mass_g < 330.0
+        hot = sample.test_temp_c >= 58.0
+        dirty = sample.glass_transmittance_pct < 86.0
+        if (
+            (low_gel or hot or dirty)
+            and sample.elapsed_s - self.last_auto_spray_at >= interval
+        ):
+            self.last_auto_spray_at = sample.elapsed_s
+            self.trigger_spray(manual=False)
 
     def _ingest(self, sample: Sample):
         self.last_sample = sample
@@ -887,18 +1033,29 @@ class MonitorApp:
         self.kpi_delta.set(f"{sample.temp_reduction_k:.2f}")
         self.kpi_gain.set(f"{sample.power_gain_pct:.2f}")
         self.kpi_irradiance.set(f"{sample.irradiance_w_m2:.0f}")
-        self.kpi_water.set(f"{sample.water_remaining_g:.0f}")
+        self.kpi_water.set(f"{sample.makeup_water_ml:.0f}")
+        self.water_metrics["water_tank"].configure(text=f"{sample.water_tank_pct:.0f}%")
+        self.water_metrics["gel_mass"].configure(text=f"{sample.gel_mass_g:.0f} g")
+        self.water_metrics["flow"].configure(text=f"{sample.spray_flow_ml_min:.0f} mL/min")
+        self.water_metrics["recovery"].configure(text=f"{sample.water_recovery_pct:.0f}%")
+        self.water_metrics["turbidity"].configure(text=f"{sample.turbidity_ntu:.1f} NTU")
+        self.water_metrics["filter_dp"].configure(
+            text=f"{sample.filter_pressure_drop_kpa:.1f} kPa"
+        )
+        self.water_metrics["pump"].configure(text=f"{sample.pump_power_w:.1f} W")
+        self.water_metrics["transmittance"].configure(
+            text=f"{sample.glass_transmittance_pct:.1f}%"
+        )
         self.table.insert(
             "",
             0,
             values=(
                 sample.timestamp[11:19],
-                sample.experiment,
-                f"{sample.irradiance_w_m2:.0f}",
-                f"{sample.base_temp_c:.1f}",
-                f"{sample.test_temp_c:.1f}",
                 f"{sample.temp_reduction_k:.2f}",
                 f"{sample.power_gain_pct:.1f}%",
+                f"{sample.makeup_water_ml:.0f} mL",
+                f"{sample.water_recovery_pct:.0f}%",
+                f"{sample.glass_transmittance_pct:.1f}%",
             ),
         )
         children = self.table.get_children()
@@ -906,12 +1063,17 @@ class MonitorApp:
             self.table.delete(item)
         self.run_detail.configure(text=f"已记录 {self.recorder.sample_count} 组数据")
         self._evaluate_alarms(sample)
+        self._maybe_auto_replenish(sample)
 
     def _evaluate_alarms(self, sample: Sample):
         checks = {
             "高温报警": sample.test_temp_c > 70.0,
             "负温降报警": sample.temp_reduction_k < 0.0,
             "负发电增益报警": sample.power_gain_pct < -5.0,
+            "凝胶缺水报警": sample.gel_mass_g < 260.0,
+            "过滤压差报警": sample.filter_pressure_drop_kpa > 6.0,
+            "水箱低液位报警": sample.water_tank_pct < 10.0,
+            "回收水浑浊报警": sample.turbidity_ntu > 20.0,
         }
         for name, active in checks.items():
             if active and name not in self.active_alarms:
@@ -962,6 +1124,7 @@ class MonitorApp:
         self.start_button.configure(state="normal")
         self.pause_button.configure(state="disabled", text="暂停")
         self.stop_button.configure(state="disabled")
+        self.spray_now_button.configure(state="disabled")
         self.source_combo.configure(state="readonly")
         self._set_status("已停止", COLORS["muted"])
         self.run_state.configure(text="● 已停止", fg="#A8BFD3")
@@ -972,7 +1135,11 @@ class MonitorApp:
                 f"采样数量：{summary.sample_count}\n"
                 f"平均温降：{summary.average_temp_reduction_k:.2f} K\n"
                 f"最大温降：{summary.max_temp_reduction_k:.2f} K\n"
-                f"平均发电增益：{summary.average_power_gain_pct:.2f}%\n\n"
+                f"平均发电增益：{summary.average_power_gain_pct:.2f}%\n"
+                f"累计补水：{summary.makeup_water_ml:.0f} mL\n"
+                f"回收水量：{summary.recovered_water_ml:.0f} mL\n"
+                f"水回收率：{summary.water_recovery_pct:.1f}%\n"
+                f"最终凝胶质量：{summary.final_gel_mass_g:.0f} g\n\n"
                 f"CSV：{self.recorder.csv_path}\n"
                 f"摘要：{self.recorder.summary_path}",
             )
@@ -1002,12 +1169,17 @@ class MonitorApp:
 
     def show_protocol(self):
         messagebox.showinfo(
-            "串口协议",
+            "串口协议与补湿命令",
             "串口设置为115200 8N1，每行发送一个JSON对象，例如：\n\n"
             '{"irradiance":850,"t_ambient":30,"t_base":62.3,'
             '"t_test":52.1,"t_pcm":42.0,"t_gel":50.6,'
             '"rh":35,"wind":1.2,"v_base":30.8,"i_base":5.2,'
-            '"v_test":30.9,"i_test":5.4,"water_g":400}\n\n'
+            '"v_test":30.9,"i_test":5.4,"water_tank_pct":75,'
+            '"gel_mass_g":420,"spray_flow_ml_min":0,'
+            '"makeup_water_ml":120,"recovered_water_ml":75,'
+            '"turbidity_ntu":8.2,"filter_dp_kpa":1.1,'
+            '"pump_power_w":0,"transmittance_pct":92.5}\n\n'
+            "补湿命令：{\"cmd\":\"spray\",\"volume_ml\":30}\n\n"
             "功率未提供时，软件自动按电压×电流计算。完整字段见README。",
         )
 

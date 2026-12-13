@@ -35,6 +35,8 @@ class SerialSource:
         self._queue: queue.Queue[Sample | SerialError] = queue.Queue()
         self._started_at = time.monotonic()
         self._experiment = ""
+        self._connection = None
+        self._write_lock = threading.Lock()
 
     def start(self, experiment: str) -> None:
         self._experiment = experiment
@@ -67,6 +69,7 @@ class SerialSource:
                 self.baudrate,
                 timeout=self.timeout_s,
             ) as connection:
+                self._connection = connection
                 connection.reset_input_buffer()
                 while not self._stop.is_set():
                     raw = connection.readline()
@@ -88,3 +91,19 @@ class SerialSource:
                         self._queue.put(SerialError(f"数据帧解析失败：{exc}"))
         except Exception as exc:
             self._queue.put(SerialError(f"串口打开失败：{exc}"))
+        finally:
+            self._connection = None
+
+    def send_json(self, payload: dict[str, Any]) -> bool:
+        connection = self._connection
+        if connection is None or not connection.is_open:
+            return False
+        data = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
+        try:
+            with self._write_lock:
+                connection.write(data)
+                connection.flush()
+            return True
+        except Exception as exc:
+            self._queue.put(SerialError(f"串口命令发送失败：{exc}"))
+            return False

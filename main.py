@@ -16,7 +16,10 @@ from monitor.simulation import DemoGenerator
 
 def run_smoke_test() -> int:
     generator = DemoGenerator(seed=7)
-    samples = [generator.next_sample(index * 2.0, "三系统复合") for index in range(8)]
+    generator.request_spray(30)
+    samples = [
+        generator.next_sample(index * 2.0, "回用+PCM+按需控制") for index in range(8)
+    ]
     if not all(sample.temp_reduction_k > 0 for sample in samples):
         raise RuntimeError("Simulation temperature reduction is not positive")
     if not all(sample.test_power_w > sample.base_power_w for sample in samples):
@@ -31,8 +34,16 @@ def run_smoke_test() -> int:
             "i_base": 5,
             "v_test": 31,
             "i_test": 5.25,
+            "water_tank_pct": 73,
+            "gel_mass_g": 410,
+            "makeup_water_ml": 90,
+            "recovered_water_ml": 60,
+            "turbidity_ntu": 8,
+            "filter_dp_kpa": 1.1,
+            "pump_power_w": 3.5,
+            "glass_transmittance_pct": 92,
         },
-        experiment="三系统复合",
+        experiment="清洗水回用",
         elapsed_s=3,
     )
     result = {

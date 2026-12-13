@@ -13,8 +13,8 @@ from monitor.simulation import DemoGenerator
 
 class SimulationTests(unittest.TestCase):
     def test_demo_is_positive_and_deterministic(self):
-        first = DemoGenerator(seed=5).next_sample(60, "三系统复合")
-        second = DemoGenerator(seed=5).next_sample(60, "三系统复合")
+        first = DemoGenerator(seed=5).next_sample(60, "回用+PCM+按需控制")
+        second = DemoGenerator(seed=5).next_sample(60, "回用+PCM+按需控制")
         self.assertGreater(first.temp_reduction_k, 0)
         self.assertGreater(first.test_power_w, first.base_power_w)
         self.assertAlmostEqual(first.base_temp_c, second.base_temp_c)
@@ -37,14 +37,24 @@ class ProtocolTests(unittest.TestCase):
                 "i_base": 5.0,
                 "v_test": 31.0,
                 "i_test": 5.2,
+                "tank_pct": 72,
+                "gel_mass_g": 410,
+                "makeup_ml": 120,
+                "recovered_ml": 78,
+                "turbidity": 8.5,
+                "filter_dp_kpa": 1.3,
+                "pump_w": 3.4,
+                "transmittance_pct": 93.2,
             },
-            experiment="三系统复合",
+            experiment="清洗水回用",
             elapsed_s=12,
         )
         self.assertEqual(sample.data_type, "HARDWARE")
         self.assertAlmostEqual(sample.base_power_w, 155.0)
         self.assertAlmostEqual(sample.test_power_w, 161.2)
         self.assertAlmostEqual(sample.temp_reduction_k, 9.1)
+        self.assertAlmostEqual(sample.water_recovery_pct, 65.0)
+        self.assertEqual(sample.gel_mass_g, 410.0)
 
 
 class LoggerTests(unittest.TestCase):
@@ -52,7 +62,7 @@ class LoggerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             logger = ExperimentLogger(Path(directory))
             metadata = RunMetadata(
-                experiment="三系统复合",
+                experiment="回用+PCM+按需控制",
                 operator="测试",
                 sample_name="sample-01",
                 data_mode="仿真演示",
@@ -62,7 +72,7 @@ class LoggerTests(unittest.TestCase):
             path = logger.start(metadata)
             generator = DemoGenerator(seed=2)
             for index in range(4):
-                logger.append(generator.next_sample(index, "三系统复合"))
+                logger.append(generator.next_sample(index, "回用+PCM+按需控制"))
             summary = logger.close()
             self.assertIsNotNone(summary)
             self.assertEqual(summary.sample_count, 4)

@@ -8,7 +8,16 @@
   "alarm": {
     "max_test_temp_c": 70.0,
     "min_temp_reduction_k": 0.0,
-    "min_power_gain_pct": -5.0
+    "min_power_gain_pct": -5.0,
+    "min_gel_mass_g": 260.0,
+    "min_tank_pct": 10.0,
+    "max_filter_drop_kpa": 6.0,
+    "max_turbidity_ntu": 20.0
+  },
+  "irrigation": {
+    "default_dose_ml": 30.0,
+    "default_interval_s": 60.0,
+    "flow_rate_ml_min": 180.0
   },
   "simulation": {
     "day_cycle_s": 180.0,

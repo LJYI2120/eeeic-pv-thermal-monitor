@@ -36,7 +36,13 @@ class RunSummary:
     average_temp_reduction_k: float
     max_temp_reduction_k: float
     average_power_gain_pct: float
-    final_water_remaining_g: float
+    makeup_water_ml: float
+    recovered_water_ml: float
+    water_recovery_pct: float
+    final_gel_mass_g: float
+    final_tank_pct: float
+    final_transmittance_pct: float
+    average_pump_power_w: float
     alarms: list[str] = field(default_factory=list)
 
 
@@ -99,7 +105,14 @@ class ExperimentLogger:
             max_temp_reduction_k=max(temperatures),
             average_power_gain_pct=sum(row.power_gain_pct for row in self._rows)
             / len(self._rows),
-            final_water_remaining_g=self._rows[-1].water_remaining_g,
+            makeup_water_ml=self._rows[-1].makeup_water_ml,
+            recovered_water_ml=self._rows[-1].recovered_water_ml,
+            water_recovery_pct=self._rows[-1].water_recovery_pct,
+            final_gel_mass_g=self._rows[-1].gel_mass_g,
+            final_tank_pct=self._rows[-1].water_tank_pct,
+            final_transmittance_pct=self._rows[-1].glass_transmittance_pct,
+            average_pump_power_w=sum(row.pump_power_w for row in self._rows)
+            / len(self._rows),
             alarms=self._alarms,
         )
         if self.summary_path:
