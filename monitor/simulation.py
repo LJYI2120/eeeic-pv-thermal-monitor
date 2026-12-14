@@ -49,6 +49,10 @@ class DemoGenerator:
         self.makeup_water_ml += volume_ml
         return volume_ml
 
+    def emergency_stop(self) -> None:
+        self.spray_remaining_ml = 0.0
+        self.pump_power_w = 0.0
+
     def _update_spray(self, dt_s: float, experiment: str):
         if self.spray_remaining_ml <= 0:
             self.pump_power_w = 0.0

@@ -121,6 +121,14 @@ void startDose(float volumeMl, bool manual) {
     sendError("补水箱液位过低", "no_water");
     return;
   }
+  if (filterDpKpa > 6.0f) {
+    sendError("过滤压差过高，请清洗或更换滤芯", "filter_high");
+    return;
+  }
+  if (turbidityNtu > 20.0f) {
+    sendError("回收水浊度过高，禁止补入凝胶", "turbidity_high");
+    return;
+  }
   if (pumpOn || doseActive) {
     sendError("泵正在运行", "busy");
     return;

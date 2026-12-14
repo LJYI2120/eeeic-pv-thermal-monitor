@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import os
+import json
 import time
 from datetime import datetime
 import tkinter as tk
@@ -270,6 +271,18 @@ class MonitorApp:
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
         self.records_dir = default_records_dir()
+        self.settings_path = self.records_dir / "gui_settings.json"
+        self.thresholds = {
+            "high_temp_c": 70.0,
+            "auto_temp_c": 58.0,
+            "low_gel_g": 330.0,
+            "alarm_gel_g": 260.0,
+            "low_tank_pct": 10.0,
+            "high_filter_dp_kpa": 6.0,
+            "high_turbidity_ntu": 20.0,
+            "low_transmittance_pct": 86.0,
+        }
+        self._load_settings()
         self.recorder = ExperimentLogger(self.records_dir)
         self.generator = DemoGenerator()
         self.serial_source: SerialSource | None = None
@@ -340,6 +353,160 @@ class MonitorApp:
             padding=(18, 8),
             font=(UI_FONT, 10, "bold"),
         )
+
+    def _load_settings(self):
+        try:
+            payload = json.loads(self.settings_path.read_text(encoding="utf-8"))
+            if isinstance(payload, dict):
+                for key, value in payload.items():
+                    if key in self.thresholds:
+                        self.thresholds[key] = float(value)
+        except (FileNotFoundError, ValueError, TypeError, OSError):
+            pass
+
+    def _save_settings(self):
+        try:
+            self.records_dir.mkdir(parents=True, exist_ok=True)
+            self.settings_path.write_text(
+                json.dumps(self.thresholds, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            return True
+        except OSError as exc:
+            messagebox.showerror("参数保存失败", str(exc))
+            return False
+
+    def show_settings(self):
+        existing = getattr(self, "settings_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            existing.focus_force()
+            return
+        window = tk.Toplevel(self.root)
+        self.settings_window = window
+        window.title("监测与控制参数")
+        window.geometry("520x610")
+        window.resizable(False, False)
+        window.configure(bg=COLORS["panel"])
+        window.transient(self.root)
+        window.grab_set()
+
+        tk.Label(
+            window,
+            text="监测与控制参数",
+            bg=COLORS["panel"],
+            fg=COLORS["navy"],
+            font=(UI_FONT, 17, "bold"),
+        ).pack(anchor="w", padx=26, pady=(22, 4))
+        tk.Label(
+            window,
+            text="修改后点击“保存参数”，设置将用于上位机报警和自动补湿判断。",
+            bg=COLORS["panel"],
+            fg=COLORS["muted"],
+            font=(UI_FONT, 10),
+        ).pack(anchor="w", padx=26, pady=(0, 14))
+
+        labels = {
+            "high_temp_c": ("组件高温报警", "°C"),
+            "auto_temp_c": ("自动补湿温度", "°C"),
+            "low_gel_g": ("凝胶自动补湿质量", "g"),
+            "alarm_gel_g": ("凝胶缺水报警质量", "g"),
+            "low_tank_pct": ("水箱低液位报警", "%"),
+            "high_filter_dp_kpa": ("过滤压差报警", "kPa"),
+            "high_turbidity_ntu": ("回收水浑浊报警", "NTU"),
+            "low_transmittance_pct": ("自动补湿透光率", "%"),
+        }
+        vars_map = {}
+        form = tk.Frame(window, bg=COLORS["panel"])
+        form.pack(fill="x", padx=26)
+        for row, (key, (title, unit)) in enumerate(labels.items()):
+            tk.Label(
+                form,
+                text=title,
+                bg=COLORS["panel"],
+                fg=COLORS["text"],
+                font=(UI_FONT, 10),
+            ).grid(row=row, column=0, sticky="w", pady=7)
+            var = tk.StringVar(value=f"{self.thresholds[key]:g}")
+            vars_map[key] = var
+            tk.Entry(
+                form,
+                textvariable=var,
+                width=10,
+                relief="solid",
+                bd=1,
+                bg="#F7FAFC",
+                fg=COLORS["text"],
+                font=(NUM_FONT, 11),
+                justify="center",
+            ).grid(row=row, column=1, padx=(20, 5), pady=6, ipady=5)
+            tk.Label(
+                form,
+                text=unit,
+                bg=COLORS["panel"],
+                fg=COLORS["muted"],
+                font=(UI_FONT, 9),
+            ).grid(row=row, column=2, sticky="w")
+
+        def save_and_close():
+            updated = {}
+            for key, var in vars_map.items():
+                try:
+                    value = float(var.get())
+                except ValueError:
+                    messagebox.showerror("参数格式错误", f"{labels[key][0]}必须是数字。", parent=window)
+                    return
+                updated[key] = value
+            if updated["alarm_gel_g"] >= updated["low_gel_g"]:
+                messagebox.showerror(
+                    "参数范围错误",
+                    "凝胶缺水报警质量应小于自动补湿质量。",
+                    parent=window,
+                )
+                return
+            self.thresholds.update(updated)
+            if self._save_settings():
+                self._log_event("监测与控制参数已更新。")
+                window.destroy()
+
+        button_row = tk.Frame(window, bg=COLORS["panel"])
+        button_row.pack(fill="x", padx=26, pady=(18, 0))
+        tk.Button(
+            button_row,
+            text="恢复默认",
+            command=lambda: self._restore_default_settings(vars_map, labels),
+            bg=COLORS["soft_blue"],
+            fg=COLORS["navy"],
+            relief="flat",
+            font=(UI_FONT, 10),
+            padx=18,
+            pady=8,
+        ).pack(side="left")
+        tk.Button(
+            button_row,
+            text="保存参数",
+            command=save_and_close,
+            bg=COLORS["teal"],
+            fg="white",
+            relief="flat",
+            font=(UI_FONT, 10, "bold"),
+            padx=22,
+            pady=8,
+        ).pack(side="right")
+
+    def _restore_default_settings(self, vars_map, labels):
+        defaults = {
+            "high_temp_c": 70.0,
+            "auto_temp_c": 58.0,
+            "low_gel_g": 330.0,
+            "alarm_gel_g": 260.0,
+            "low_tank_pct": 10.0,
+            "high_filter_dp_kpa": 6.0,
+            "high_turbidity_ntu": 20.0,
+            "low_transmittance_pct": 86.0,
+        }
+        for key, value in defaults.items():
+            vars_map[key].set(f"{value:g}")
 
     def _build_header(self):
         header = tk.Frame(
@@ -558,8 +725,10 @@ class MonitorApp:
             font=(UI_FONT, 10),
             anchor="w",
         ).pack(fill="x", padx=20, pady=(0, 3))
+        water_action_row = tk.Frame(self.sidebar, bg=COLORS["sidebar"])
+        water_action_row.pack(fill="x", padx=20, pady=(0, 6))
         self.spray_now_button = tk.Button(
-            self.sidebar,
+            water_action_row,
             text="立即清洗 / 补湿",
             command=lambda: self.trigger_spray(manual=True),
             state="disabled",
@@ -571,7 +740,21 @@ class MonitorApp:
             relief="flat",
             cursor="hand2",
         )
-        self.spray_now_button.pack(fill="x", padx=20, ipady=4, pady=(0, 6))
+        self.spray_now_button.pack(side="left", fill="x", expand=True, ipady=4, padx=(0, 3))
+        self.stop_pump_button = tk.Button(
+            water_action_row,
+            text="紧急停泵",
+            command=self.emergency_stop,
+            state="disabled",
+            bg=COLORS["soft_red"],
+            fg=COLORS["red"],
+            disabledforeground=COLORS["muted"],
+            activebackground="#F7DDD9",
+            activeforeground=COLORS["red"],
+            relief="flat",
+            cursor="hand2",
+        )
+        self.stop_pump_button.pack(side="left", fill="x", expand=True, ipady=4, padx=(3, 0))
 
         self.start_button = tk.Button(
             self.sidebar,
@@ -657,6 +840,18 @@ class MonitorApp:
             utility_row,
             text="协议",
             command=self.show_protocol,
+            bg=COLORS["sidebar"],
+            fg=COLORS["muted"],
+            activebackground=COLORS["soft_blue"],
+            activeforeground=COLORS["navy"],
+            relief="flat",
+            cursor="hand2",
+            anchor="center",
+        ).pack(side="left", fill="x", expand=True, ipady=4, padx=(2, 2))
+        tk.Button(
+            utility_row,
+            text="设置",
+            command=self.show_settings,
             bg=COLORS["sidebar"],
             fg=COLORS["muted"],
             activebackground=COLORS["soft_blue"],
@@ -976,9 +1171,10 @@ class MonitorApp:
         self.pause_button.configure(state="normal", text="暂停")
         self.stop_button.configure(state="normal")
         self.spray_now_button.configure(state="normal")
+        self.stop_pump_button.configure(state="normal")
         self.source_combo.configure(state="disabled")
         self._set_status("运行中", COLORS["green"])
-        self.run_state.configure(text="● 运行中", fg="#72DBAD")
+        self.run_state.configure(text="● 运行中", fg=COLORS["green"])
         self.run_detail.configure(text=f"记录：{path.name[:30]}")
         self._log_event(
             f"开始实验：{experiment}；来源：{source_mode}；样品：{sample_name}。",
@@ -1076,6 +1272,11 @@ class MonitorApp:
             self.dose_var.set("30")
 
         if self.source_var.get() == "串口硬件":
+            if manual and not messagebox.askyesno(
+                "确认补湿",
+                f"将向 {self.port_var.get()} 发送 {dose_ml:.0f} mL 补湿命令，是否继续？",
+            ):
+                return
             sent = bool(
                 self.serial_source
                 and self.serial_source.send_json(
@@ -1096,6 +1297,19 @@ class MonitorApp:
             else:
                 self._log_event("补湿失败：补水箱水量不足。", alarm=True)
 
+    def emergency_stop(self):
+        if not self.running:
+            return
+        if self.source_var.get() == "串口硬件" and self.serial_source:
+            sent = self.serial_source.send_json({"cmd": "stop"})
+            self._log_event(
+                "紧急停止泵阀命令已发送。" if sent else "紧急停止命令发送失败。",
+                alarm=True,
+            )
+        else:
+            self.generator.emergency_stop()
+            self._log_event("仿真补湿已紧急停止。", alarm=True)
+
     def _maybe_auto_replenish(self, sample: Sample):
         if not self.auto_replenish_var.get() or self.paused:
             return
@@ -1104,9 +1318,20 @@ class MonitorApp:
         except ValueError:
             interval = 60.0
             self.replenish_interval_var.set("60")
-        low_gel = sample.gel_mass_g < 330.0
-        hot = sample.test_temp_c >= 58.0
-        dirty = sample.glass_transmittance_pct < 86.0
+        low_gel = sample.gel_mass_g < self.thresholds["low_gel_g"]
+        hot = sample.test_temp_c >= self.thresholds["auto_temp_c"]
+        dirty = (
+            sample.glass_transmittance_pct
+            < self.thresholds["low_transmittance_pct"]
+        )
+        unsafe_water = (
+            sample.filter_pressure_drop_kpa
+            > self.thresholds["high_filter_dp_kpa"]
+            or sample.turbidity_ntu > self.thresholds["high_turbidity_ntu"]
+            or sample.water_tank_pct < self.thresholds["low_tank_pct"]
+        )
+        if unsafe_water:
+            return
         if (
             (low_gel or hot or dirty)
             and sample.elapsed_s - self.last_auto_spray_at >= interval
@@ -1185,23 +1410,40 @@ class MonitorApp:
 
     def _evaluate_alarms(self, sample: Sample):
         checks = {
-            "高温报警": sample.test_temp_c > 70.0,
-            "负温降报警": sample.temp_reduction_k < 0.0,
-            "负发电增益报警": sample.power_gain_pct < -5.0,
-            "凝胶缺水报警": sample.gel_mass_g < 260.0,
-            "过滤压差报警": sample.filter_pressure_drop_kpa > 6.0,
-            "水箱低液位报警": sample.water_tank_pct < 10.0,
-            "回收水浑浊报警": sample.turbidity_ntu > 20.0,
+            "高温报警": (
+                sample.test_temp_c > self.thresholds["high_temp_c"],
+                f"复合组件温度 {sample.test_temp_c:.1f} °C 超过上限。",
+            ),
+            "负温降报警": (
+                sample.temp_reduction_k < 0.0,
+                f"复合组件温度高于裸组件 {abs(sample.temp_reduction_k):.2f} K。",
+            ),
+            "负发电增益报警": (
+                sample.power_gain_pct < -5.0,
+                f"发电增益 {sample.power_gain_pct:.2f}%，请检查遮挡或接线。",
+            ),
+            "凝胶缺水报警": (
+                sample.gel_mass_g < self.thresholds["alarm_gel_g"],
+                f"凝胶质量降至 {sample.gel_mass_g:.0f} g。",
+            ),
+            "过滤压差报警": (
+                sample.filter_pressure_drop_kpa
+                > self.thresholds["high_filter_dp_kpa"],
+                f"过滤压差达到 {sample.filter_pressure_drop_kpa:.1f} kPa，请清洗或更换滤芯。",
+            ),
+            "水箱低液位报警": (
+                sample.water_tank_pct < self.thresholds["low_tank_pct"],
+                f"水箱液位仅 {sample.water_tank_pct:.0f}%，请立即补水。",
+            ),
+            "回收水浑浊报警": (
+                sample.turbidity_ntu > self.thresholds["high_turbidity_ntu"],
+                f"回收水浊度达到 {sample.turbidity_ntu:.1f} NTU，暂停回用于凝胶。",
+            ),
         }
-        for name, active in checks.items():
+        for name, (active, detail) in checks.items():
             if active and name not in self.active_alarms:
                 self.active_alarms.add(name)
-                self._log_event(
-                    f"{name}：复合温度 {sample.test_temp_c:.1f} °C，"
-                    f"温降 {sample.temp_reduction_k:.2f} K，"
-                    f"增益 {sample.power_gain_pct:.2f}%。",
-                    alarm=True,
-                )
+                self._log_event(f"{name}：{detail}", alarm=True)
                 self.recorder.add_alarm(name)
             if not active:
                 self.active_alarms.discard(name)
@@ -1214,14 +1456,14 @@ class MonitorApp:
             self.paused_at = time.monotonic()
             self.pause_button.configure(text="继续")
             self._set_status("已暂停", COLORS["orange"])
-            self.run_state.configure(text="● 已暂停", fg="#F6C96B")
+            self.run_state.configure(text="● 已暂停", fg=COLORS["orange"])
             self._log_event("实验已暂停，暂停期间不写入数据。")
         else:
             self.paused_total += time.monotonic() - self.paused_at
             self.paused = False
             self.pause_button.configure(text="暂停")
             self._set_status("运行中", COLORS["green"])
-            self.run_state.configure(text="● 运行中", fg="#72DBAD")
+            self.run_state.configure(text="● 运行中", fg=COLORS["green"])
             self._log_event("实验继续运行。")
 
     def stop_run(self):
@@ -1243,6 +1485,7 @@ class MonitorApp:
         self.pause_button.configure(state="disabled", text="暂停")
         self.stop_button.configure(state="disabled")
         self.spray_now_button.configure(state="disabled")
+        self.stop_pump_button.configure(state="disabled")
         self.source_combo.configure(state="readonly")
         self._set_status("已停止", COLORS["muted"])
         self.device_online = False
