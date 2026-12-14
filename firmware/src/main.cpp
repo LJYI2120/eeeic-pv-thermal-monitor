@@ -4,16 +4,17 @@
 #include <Adafruit_SHT31.h>
 #include <Adafruit_INA219.h>
 #include <HX711.h>
-#include <OneWire.h>
-#include <DallasTemperature.h>
+#include <MAX31855.h>
 
 #include "board_config.h"
 
 Adafruit_SHT31 sht31;
 Adafruit_INA219 ina219;
 HX711 gelScale;
-OneWire oneWire(ONE_WIRE_PIN);
-DallasTemperature tempSensors(&oneWire);
+MAX31855 thermocoupleBase(MAX31855_CS_BASE, MAX31855_DO, MAX31855_CLK);
+MAX31855 thermocoupleTest(MAX31855_CS_TEST, MAX31855_DO, MAX31855_CLK);
+MAX31855 thermocouplePcm(MAX31855_CS_PCM, MAX31855_DO, MAX31855_CLK);
+MAX31855 thermocoupleGel(MAX31855_CS_GEL, MAX31855_DO, MAX31855_CLK);
 
 volatile uint32_t flowPulses = 0;
 uint32_t lastFlowPulseAtMs = 0;
@@ -200,16 +201,19 @@ void updateSensors() {
   }
 #endif
 
-#if USE_DS18B20
-  tempSensors.requestTemperatures();
-  float t0 = tempSensors.getTempCByIndex(0);
-  float t1 = tempSensors.getTempCByIndex(1);
-  float t2 = tempSensors.getTempCByIndex(2);
-  float t3 = tempSensors.getTempCByIndex(3);
-  if (t0 > -50 && t0 < 125) baseTempC = t0;
-  if (t1 > -50 && t1 < 125) testTempC = t1;
-  if (t2 > -50 && t2 < 125) pcmTempC = t2;
-  if (t3 > -50 && t3 < 125) gelTempC = t3;
+#if USE_MAX31855
+  thermocoupleBase.read();
+  thermocoupleTest.read();
+  thermocouplePcm.read();
+  thermocoupleGel.read();
+  float t0 = thermocoupleBase.getTemperature();
+  float t1 = thermocoupleTest.getTemperature();
+  float t2 = thermocouplePcm.getTemperature();
+  float t3 = thermocoupleGel.getTemperature();
+  if (thermocoupleBase.getStatus() == STATUS_OK) baseTempC = t0;
+  if (thermocoupleTest.getStatus() == STATUS_OK) testTempC = t1;
+  if (thermocouplePcm.getStatus() == STATUS_OK) pcmTempC = t2;
+  if (thermocoupleGel.getStatus() == STATUS_OK) gelTempC = t3;
 #endif
 
 #if USE_HX711
@@ -376,9 +380,11 @@ void setup() {
 #if USE_INA219
   inaReady = ina219.begin();
 #endif
-#if USE_DS18B20
-  tempSensors.begin();
-  tempSensors.setResolution(DS18B20_RESOLUTION);
+#if USE_MAX31855
+  thermocoupleBase.begin();
+  thermocoupleTest.begin();
+  thermocouplePcm.begin();
+  thermocoupleGel.begin();
 #endif
 #if USE_HX711
   gelScale.begin(HX711_DOUT, HX711_SCK);

@@ -121,7 +121,7 @@ export function TabsTrigger({ value, children }) {
   return (
     <TabsPrimitive.Trigger
       value={value}
-      className="rounded-md px-3 py-1.5 text-xs font-medium text-slate-400 transition data-[state=active]:bg-slate-700/70 data-[state=active]:text-white"
+      className="rounded-md px-3 py-1.5 text-xs font-medium text-slate-400 transition data-[state=active]:bg-blue-50 data-[state=active]:text-blue-600"
     >
       {children}
     </TabsPrimitive.Trigger>
@@ -141,12 +141,12 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm data-[state=open]:animate-[fadeIn_.2s_ease-out]" />
-        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-[min(620px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl border border-slate-600/65 bg-[#0b1727] p-6 text-slate-100 shadow-2xl">
+        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-[min(620px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl border border-slate-600/65 bg-white p-6 text-slate-100 shadow-2xl">
           <div className="pr-8">
             <DialogPrimitive.Title className="text-lg font-semibold">{title}</DialogPrimitive.Title>
             {description ? <DialogPrimitive.Description className="mt-1 text-sm text-slate-400">{description}</DialogPrimitive.Description> : null}
           </div>
-          <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-2 text-slate-500 transition hover:bg-slate-800 hover:text-white">
+          <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-2 text-slate-500 transition hover:bg-slate-800 hover:text-[#17263a]">
             <X className="h-4 w-4" />
           </DialogPrimitive.Close>
           <div className="mt-5">{children}</div>

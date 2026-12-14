@@ -89,6 +89,11 @@ function buildMockState() {
     relative_humidity_pct: 29,
     base_power_w: 142.6,
     test_power_w: 149.3,
+    base_voltage_v: 28.7,
+    base_current_a: 4.97,
+    test_voltage_v: 28.8,
+    test_current_a: 5.18,
+    efficiency_pct: 20.9,
     power_gain_pct: 4.7,
     water_tank_pct: 83,
     gel_mass_g: 418,
@@ -134,7 +139,7 @@ function buildMockState() {
     series.gel_mass_g.push(418 + pulse * 0.2);
   }
   return {
-    version: "4.0.0 · 预览数据",
+    version: "4.1.0 · 预览数据",
     running: true,
     paused: false,
     status: "running",
@@ -324,7 +329,7 @@ function TemperatureChart({ series }) {
             <stop offset="100%" stopColor="#1677FF" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid stroke="#263648" strokeDasharray="2 6" vertical={false} />
+        <CartesianGrid stroke="#DDE7F1" strokeDasharray="2 6" vertical={false} />
         <XAxis dataKey="elapsed" tick={{ fill: "#71849A", fontSize: 10 }} axisLine={false} tickLine={false} unit="s" />
         <YAxis tick={{ fill: "#71849A", fontSize: 10 }} axisLine={false} tickLine={false} domain={["auto", "auto"]} />
         <Tooltip content={<ChartTooltip />} />
@@ -353,7 +358,7 @@ function WaterChart({ series }) {
             <stop offset="100%" stopColor="#00B42A" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid stroke="#263648" strokeDasharray="2 6" vertical={false} />
+        <CartesianGrid stroke="#DDE7F1" strokeDasharray="2 6" vertical={false} />
         <XAxis dataKey="elapsed" tick={{ fill: "#71849A", fontSize: 10 }} axisLine={false} tickLine={false} unit="s" />
         <YAxis yAxisId="left" tick={{ fill: "#71849A", fontSize: 10 }} axisLine={false} tickLine={false} />
         <YAxis yAxisId="right" orientation="right" tick={{ fill: "#71849A", fontSize: 10 }} axisLine={false} tickLine={false} />
@@ -601,7 +606,7 @@ export default function App() {
         />
       ))}
 
-      <header className="sticky top-0 z-30 border-b border-slate-700/45 bg-[#081321]/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-slate-700/65 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1920px] items-center justify-between gap-4 px-4 py-3 lg:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-blue-400/25 bg-blue-500/10 text-blue-300">
@@ -648,7 +653,7 @@ export default function App() {
                     className={cn(
                       "flex h-9 items-center justify-center gap-2 rounded-md text-xs transition",
                       source === value
-                        ? "border border-slate-600/60 bg-slate-700/80 text-white shadow"
+                        ? "border border-blue-500/30 bg-blue-50 text-blue-600 shadow-sm"
                         : "text-slate-500 hover:text-slate-200",
                     )}
                   >
@@ -729,7 +734,7 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.2em] text-blue-400/80">PV REAL-TIME MONITORING</p>
-              <h2 className="mt-1 text-2xl font-semibold tracking-tight text-white">光伏实时监测数据</h2>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-50">光伏实时监测数据</h2>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant={state.device_online ? "green" : state.source_mode === "hardware" ? "orange" : "blue"}>
@@ -753,6 +758,58 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <Card className="reveal overflow-hidden" style={{ "--delay": "150ms" }}>
+              <CardHeader>
+                <div>
+                  <CardTitle className="flex items-center gap-2"><Gauge className="h-4 w-4 text-blue-400" />EKO MP-11 光伏测试模块</CardTitle>
+                  <CardDescription>实时传回I—V曲线、峰值功率与转换效率</CardDescription>
+                </div>
+                <Badge variant={state.source_mode === "hardware" ? "blue" : "green"}>{state.source_mode === "hardware" ? "仪器回传" : "接口就绪"}</Badge>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <MiniData label="Pmax" value={formatNumber(current?.test_power_w, 2)} unit="W" color="text-blue-300" />
+                  <MiniData label="Vmp" value={formatNumber(current?.test_voltage_v, 2)} unit="V" color="text-blue-300" />
+                  <MiniData label="Imp" value={formatNumber(current?.test_current_a, 2)} unit="A" color="text-blue-300" />
+                  <MiniData label="发电增益" value={formatNumber(current?.power_gain_pct, 2)} unit="%" color="text-emerald-300" />
+                </div>
+                <div className="mt-3 flex items-center justify-between rounded-lg border border-blue-500/15 bg-blue-50 px-3 py-2 text-[11px] text-blue-600">
+                  <span>测试接口：EKO MP-11 / 电子负载数据帧</span>
+                  <span className="font-mono">实时 · {formatNumber(current?.irradiance_w_m2, 0)} W/m²</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="reveal overflow-hidden" style={{ "--delay": "185ms" }}>
+              <CardHeader>
+                <div>
+                  <CardTitle className="flex items-center gap-2"><Thermometer className="h-4 w-4 text-orange-400" />K型热电偶温度采集模块</CardTitle>
+                  <CardDescription>四通道实时温度：裸组件、复合组件、PCM、水凝胶</CardDescription>
+                </div>
+                <Badge variant={state.device_online ? "green" : state.source_mode === "hardware" ? "orange" : "blue"}>
+                  {state.device_online ? "4通道在线" : state.source_mode === "hardware" ? "等待采集" : "仿真通道"}
+                </Badge>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[
+                    ["CH1 裸组件", current?.base_temp_c, "text-orange-300"],
+                    ["CH2 复合组件", current?.test_temp_c, "text-blue-300"],
+                    ["CH3 PCM", current?.pcm_temp_c, "text-violet-300"],
+                    ["CH4 水凝胶", current?.gel_temp_c, "text-emerald-300"],
+                  ].map(([label, value, color]) => (
+                    <MiniData key={label} label={label} value={formatNumber(value, 1)} unit="°C" color={color} />
+                  ))}
+                </div>
+                <div className="mt-3 flex items-center justify-between rounded-lg border border-orange-500/15 bg-orange-50 px-3 py-2 text-[11px] text-orange-600">
+                  <span>传感器：K型热电偶 + MAX31855冷端补偿</span>
+                  <span className="font-mono">1 s 实时回传</span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Card className="reveal overflow-hidden" style={{ "--delay": "170ms" }}>
               <CardHeader>
                 <div>
@@ -766,7 +823,7 @@ export default function App() {
                   <MiniData label="凝胶质量" value={formatNumber(current?.gel_mass_g, 0)} unit="g" />
                   <MiniData label="含水量" value={formatNumber(current?.moisture_pct, 0)} unit="%" color={gelLevel > 35 ? "text-emerald-300" : "text-orange-300"} />
                   <MiniData label="瞬时喷淋" value={formatNumber(current?.spray_flow_ml_min, 0)} unit="mL/min" />
-                  <MiniData label="当前流量" value={formatNumber(current?.spray_flow_ml_min, 0)} unit="mL/min" />
+                  <MiniData label="控制方式" value={state.auto?.enabled ? "自动" : "手动"} unit="" color={state.auto?.enabled ? "text-emerald-300" : "text-orange-300"} />
                 </div>
                 <div className="mt-4">
                   <div className="mb-2 flex justify-between text-[11px] text-slate-500">

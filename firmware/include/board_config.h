@@ -8,10 +8,14 @@
 #define USE_SHT31 1
 #define USE_INA219 1
 
-// Dallas DS18B20 temperature bus
-#define ONE_WIRE_PIN 4
-#define USE_DS18B20 1
-#define DS18B20_RESOLUTION 11
+// Four-channel K-type thermocouple acquisition (MAX31855, shared software SPI)
+#define USE_MAX31855 1
+#define MAX31855_CLK 16
+#define MAX31855_DO 17
+#define MAX31855_CS_BASE 4
+#define MAX31855_CS_TEST 5
+#define MAX31855_CS_PCM 15
+#define MAX31855_CS_GEL 23
 
 // Gel load cell (HX711)
 #define USE_HX711 1
