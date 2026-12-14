@@ -3,15 +3,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import tkinter as tk
 from pathlib import Path
 
 from monitor import __version__
-from monitor.app import MonitorApp
 from monitor.logger import default_records_dir
 from monitor.model import sample_from_serial
 from monitor.serial_source import available_ports
 from monitor.simulation import DemoGenerator
+from monitor.web_controller import WebController
 
 
 def run_smoke_test() -> int:
@@ -59,20 +58,58 @@ def run_smoke_test() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="PV passive thermal-management monitor")
+    parser = argparse.ArgumentParser(description="Photovoltaic dust-removal and thermal-control monitor")
     parser.add_argument(
         "--smoke-test",
         action="store_true",
         help="Validate simulation and serial parsing without opening the GUI",
     )
+    parser.add_argument(
+        "--legacy-ui",
+        action="store_true",
+        help="Use the legacy Tkinter dashboard",
+    )
     args = parser.parse_args(argv)
     if args.smoke_test:
         return run_smoke_test()
 
-    root = tk.Tk()
-    app = MonitorApp(root)
-    app.update_clock()
-    root.mainloop()
+    if args.legacy_ui:
+        import tkinter as tk
+        from monitor.app import MonitorApp
+
+        root = tk.Tk()
+        app = MonitorApp(root)
+        app.update_clock()
+        root.mainloop()
+        return 0
+
+    try:
+        import webview
+    except ImportError as exc:
+        raise RuntimeError("缺少pywebview，请执行 pip install -r requirements.txt") from exc
+
+    if getattr(sys, "frozen", False):
+        web_root = Path(getattr(sys, "_MEIPASS")) / "web_dist"
+    else:
+        web_root = Path(__file__).resolve().parent / "web" / "dist"
+    index_file = web_root / "index.html"
+    if not index_file.exists():
+        raise FileNotFoundError(
+            f"未找到前端构建文件：{index_file}。请先在web目录执行 npm run build。"
+        )
+
+    controller = WebController()
+    window = webview.create_window(
+        f"光伏组件除尘控温监测平台 v{__version__}",
+        index_file.as_uri(),
+        js_api=controller,
+        width=1600,
+        height=1000,
+        min_size=(1280, 760),
+        background_color="#07111f",
+    )
+    window.events.closed += controller.shutdown
+    webview.start()
     return 0
 
 

@@ -38,6 +38,16 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 生成文件：`dist/EEEIC_PV_Thermal_Monitor.exe`。
 
+桌面界面由React、Tailwind CSS、Radix/shadcn风格组件和Recharts构成，通过pywebview嵌入原生窗口。脚本会自动执行：
+
+```powershell
+cd web
+npm install
+npm run build
+```
+
+旧版Tkinter界面仍可通过`python main.py --legacy-ui`启动，默认启动新版工业测控Dashboard。
+
 ## 实验组别
 
 - 裸组件对照

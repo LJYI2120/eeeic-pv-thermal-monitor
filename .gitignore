@@ -8,3 +8,5 @@ records/
 *.spec
 firmware/.pio/
 .pio/
+web/node_modules/
+web/dist/
