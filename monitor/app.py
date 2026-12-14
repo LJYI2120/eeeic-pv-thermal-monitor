@@ -36,6 +36,7 @@ COLORS = {
 
 UI_FONT = "Noto Sans SC"
 NUM_FONT = "Bahnschrift SemiBold"
+SYSTEM_TITLE = "清洗水梯级利用与水凝胶—低温相变材料耦合的光伏组件除尘控温系统"
 
 
 class TrendChart(tk.Canvas):
@@ -262,7 +263,7 @@ class KpiCard(tk.Frame):
 class MonitorApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"光伏清洗水梯级利用监测平台 v{__version__}")
+        self.root.title(f"{SYSTEM_TITLE} v{__version__}")
         self.root.geometry("1500x920+20+15")
         self.root.minsize(1240, 760)
         self.root.configure(bg=COLORS["bg"])
@@ -355,10 +356,10 @@ class MonitorApp:
         left.pack(side="left", padx=22, pady=10)
         tk.Label(
             left,
-            text="光伏清洗水梯级利用降温除尘监测平台",
+            text=SYSTEM_TITLE,
             bg=COLORS["panel"],
             fg=COLORS["navy"],
-            font=(UI_FONT, 20, "bold"),
+            font=(UI_FONT, 18, "bold"),
         ).pack(anchor="w")
         tk.Label(
             left,
@@ -1305,7 +1306,7 @@ class MonitorApp:
     def show_about(self):
         messagebox.showinfo(
             "版权与授权",
-            "光伏清洗水梯级利用降温除尘监测平台\n"
+            f"{SYSTEM_TITLE}\n"
             f"版本 {__version__}\n\n"
             "版权所有 © 2026 刘俊逸，保留一切权利。\n"
             "源代码、文档和设计材料均为作者知识产权。未经作者书面授权，"
